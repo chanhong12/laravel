@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yoprint_app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    networks:
+      - yoprint-network
+    depends_on:
+      - db
+      - redis
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=db
+      - DB_DATABASE=yoprint
+      - DB_USERNAME=yoprint_user
+      - DB_PASSWORD=yoprint_password
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - QUEUE_CONNECTION=redis
+
+  db:
+    image: mysql:8.0
+    container_name: yoprint_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: yoprint
+      MYSQL_USER: yoprint_user
+      MYSQL_PASSWORD: yoprint_password
+      MYSQL_ROOT_PASSWORD: root_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - yoprint-network
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: yoprint_redis
+    restart: unless-stopped
+    networks:
+      - yoprint-network
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  horizon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: yoprint_horizon
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    networks:
+      - yoprint-network
+    depends_on:
+      - app
+      - db
+      - redis
+    command: php artisan horizon
+    environment:
+      - DB_HOST=db
+      - DB_DATABASE=yoprint
+      - DB_USERNAME=yoprint_user
+      - DB_PASSWORD=yoprint_password
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - QUEUE_CONNECTION=redis
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  yoprint-network:
+    driver: bridge
+
