@@ -27,7 +27,11 @@ class FileUploadController extends Controller
     {
 
         $file = $request->file('file');
-        $filename = time() . '_' . $file->getClientOriginalName();
+        $original = basename($file->getClientOriginalName());
+        if ($original === '' || $original === '.' || $original === '..') {
+            $original = 'upload.csv';
+        }
+        $filename = time() . '_' . $original;
         
         // Store file
         $file->storeAs('uploads', $filename);
